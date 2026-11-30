@@ -52,28 +52,36 @@ def validate_candles(candles: pd.DataFrame, interval_seconds: int) -> pd.DataFra
         raise ValueError("interval_seconds must be positive")
     d = candles.copy()
     raw_ts = d["timestamp"]
-    # IQ Option candle exports commonly store Unix epoch seconds as integers.
-    # pandas.to_datetime(integer) defaults to nanoseconds, so infer the epoch
-    # unit explicitly instead of silently turning seconds into 1970 timestamps.
-    numeric_ts = pd.to_numeric(raw_ts, errors="coerce")
-    if numeric_ts.notna().all():
-        magnitude = float(numeric_ts.abs().median()) if len(numeric_ts) else 0.0
-        if magnitude >= 1e17:
-            epoch_unit = "ns"
-        elif magnitude >= 1e14:
-            epoch_unit = "us"
-        elif magnitude >= 1e11:
-            epoch_unit = "ms"
-        elif magnitude >= 1e8:
-            epoch_unit = "s"
-        else:
-            raise ValueError(
-                "Numeric timestamps are too small to identify as Unix epoch; "
-                "provide ISO-8601 timestamps or Unix seconds/milliseconds."
-            )
-        d["timestamp"] = pd.to_datetime(numeric_ts, unit=epoch_unit, utc=True, errors="coerce")
-    else:
+    # Preserve actual datetime values before attempting numeric conversion.
+    # In pandas 2/3, pd.to_numeric(datetime_series) may expose nanosecond
+    # integers; interpreting those again as epoch input can corrupt dates,
+    # especially synthetic/unit-test datetimes near 1970.
+    is_datetime = pd.api.types.is_datetime64_any_dtype(raw_ts.dtype)
+    if not is_datetime and raw_ts.dtype == object:
+        first_value = next((v for v in raw_ts.tolist() if pd.notna(v)), None)
+        is_datetime = isinstance(first_value, (pd.Timestamp,  __import__("datetime").datetime))
+    if is_datetime:
         d["timestamp"] = pd.to_datetime(raw_ts, utc=True, errors="coerce")
+    else:
+        numeric_ts = pd.to_numeric(raw_ts, errors="coerce")
+        if numeric_ts.notna().all():
+            magnitude = float(numeric_ts.abs().median()) if len(numeric_ts) else 0.0
+            if magnitude >= 1e17:
+                epoch_unit = "ns"
+            elif magnitude >= 1e14:
+                epoch_unit = "us"
+            elif magnitude >= 1e11:
+                epoch_unit = "ms"
+            elif magnitude >= 1e8:
+                epoch_unit = "s"
+            else:
+                raise ValueError(
+                    "Numeric timestamps are too small to identify as Unix epoch; "
+                    "provide ISO-8601 timestamps or Unix seconds/milliseconds."
+                )
+            d["timestamp"] = pd.to_datetime(numeric_ts, unit=epoch_unit, utc=True, errors="coerce")
+        else:
+            d["timestamp"] = pd.to_datetime(raw_ts, utc=True, errors="coerce")
     if d["timestamp"].isna().any():
         raise ValueError("Invalid candle timestamp(s); expected ISO-8601 or Unix epoch timestamps")
     if d["timestamp"].duplicated().any():
@@ -186,6 +194,11 @@ def make_execution_labels(candles: pd.DataFrame, interval_seconds: int,
     d = validate_candles(candles, interval_seconds)
     lookup = {int(ts): i for i, ts in enumerate(d["timestamp_unix"])}
     rows = []
+    output_columns = [
+        "source_index", "decision_timestamp", "entry_timestamp",
+        "expiry_timestamp", "entry_price_proxy", "expiry_price_proxy",
+        "label_up", "label_end_unix"
+    ]
     for i, row in d.iterrows():
         decision_ts = int(row["timestamp_unix"]) + interval_seconds
         expiry_bar_start = decision_ts + expiry_seconds - interval_seconds

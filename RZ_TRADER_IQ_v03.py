@@ -51,9 +51,31 @@ def validate_candles(candles: pd.DataFrame, interval_seconds: int) -> pd.DataFra
     if interval_seconds <= 0:
         raise ValueError("interval_seconds must be positive")
     d = candles.copy()
-    d["timestamp"] = pd.to_datetime(d["timestamp"], utc=True, errors="coerce")
+    raw_ts = d["timestamp"]
+    # IQ Option candle exports commonly store Unix epoch seconds as integers.
+    # pandas.to_datetime(integer) defaults to nanoseconds, so infer the epoch
+    # unit explicitly instead of silently turning seconds into 1970 timestamps.
+    numeric_ts = pd.to_numeric(raw_ts, errors="coerce")
+    if numeric_ts.notna().all():
+        magnitude = float(numeric_ts.abs().median()) if len(numeric_ts) else 0.0
+        if magnitude >= 1e17:
+            epoch_unit = "ns"
+        elif magnitude >= 1e14:
+            epoch_unit = "us"
+        elif magnitude >= 1e11:
+            epoch_unit = "ms"
+        elif magnitude >= 1e8:
+            epoch_unit = "s"
+        else:
+            raise ValueError(
+                "Numeric timestamps are too small to identify as Unix epoch; "
+                "provide ISO-8601 timestamps or Unix seconds/milliseconds."
+            )
+        d["timestamp"] = pd.to_datetime(numeric_ts, unit=epoch_unit, utc=True, errors="coerce")
+    else:
+        d["timestamp"] = pd.to_datetime(raw_ts, utc=True, errors="coerce")
     if d["timestamp"].isna().any():
-        raise ValueError("Invalid candle timestamp(s)")
+        raise ValueError("Invalid candle timestamp(s); expected ISO-8601 or Unix epoch timestamps")
     if d["timestamp"].duplicated().any():
         dup = d.loc[d["timestamp"].duplicated(), "timestamp"].astype(str).tolist()[:5]
         raise ValueError("Duplicate candle timestamps: %s" % dup)
@@ -68,10 +90,11 @@ def validate_candles(candles: pd.DataFrame, interval_seconds: int) -> pd.DataFra
     if bad.any():
         raise ValueError("Invalid OHLC geometry in %d row(s)" % int(bad.sum()))
     d = d.sort_values("timestamp").reset_index(drop=True)
-    gap_seconds = d["timestamp"].diff().dt.total_seconds()
-    if len(d):
-        gap_seconds.iloc[0] = interval_seconds
-    d["segment_id"] = gap_seconds.ne(interval_seconds).cumsum().astype(int)
+    # Use a NumPy array to avoid chained/datetimelike Series assignment warnings.
+    gap_seconds = d["timestamp"].diff().dt.total_seconds().to_numpy(dtype=float)
+    if len(gap_seconds):
+        gap_seconds[0] = float(interval_seconds)
+    d["segment_id"] = np.cumsum(gap_seconds != float(interval_seconds)).astype(int)
     d["timestamp_unix"] = (d["timestamp"].astype("int64") // 10**9).astype("int64")
     return d
 

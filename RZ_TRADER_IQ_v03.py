@@ -194,6 +194,8 @@ def make_execution_labels(candles: pd.DataFrame, interval_seconds: int,
     Expiry proxy: CLOSE of candle ending exactly expiry_seconds after entry.
     Rows crossing a gap or lacking exact timestamps are discarded.
     """
+    if interval_seconds <= 0:
+        raise ValueError("interval_seconds must be positive")
     if expiry_seconds <= 0 or expiry_seconds % interval_seconds:
         raise ValueError("expiry_seconds must be a positive multiple of interval_seconds")
     d = validate_candles(candles, interval_seconds)
@@ -227,7 +229,7 @@ def make_execution_labels(candles: pd.DataFrame, interval_seconds: int,
             "label_up": int(exit_price > entry),
             "label_end_unix": expiry_bar_start + interval_seconds
         })
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=output_columns)
 
 
 def prepare_dataset(candles: pd.DataFrame, interval_seconds: int,

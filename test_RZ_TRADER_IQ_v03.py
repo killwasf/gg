@@ -72,5 +72,23 @@ class DataIntegrityTests(unittest.TestCase):
             rz.validate_candles(d, 60)
 
 
+    def test_empty_label_result_keeps_expected_columns(self):
+        # An isolated candle cannot form an entry/expiry pair, but the schema
+        # remains stable so callers can inspect len(labels) safely.
+        d = candles_from_times([0])
+        labels = rz.make_execution_labels(d, 60, 60)
+        self.assertEqual(len(labels), 0)
+        self.assertIn("source_index", labels.columns)
+        self.assertIn("label_up", labels.columns)
+
+    def test_iso_timestamp_strings_are_supported(self):
+        d = candles_from_times([0, 60, 120, 180])
+        d["timestamp"] = d["timestamp"].astype(str)
+        clean = rz.validate_candles(d, 60)
+        self.assertEqual(len(clean), 4)
+        self.assertEqual(clean["segment_id"].nunique(), 1)
+
+
+
 if __name__ == "__main__":
     unittest.main()

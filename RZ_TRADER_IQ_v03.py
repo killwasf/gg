@@ -17,6 +17,7 @@ Key safeguards:
 import argparse
 import json
 import math
+from datetime import date, datetime
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -59,7 +60,7 @@ def validate_candles(candles: pd.DataFrame, interval_seconds: int) -> pd.DataFra
     is_datetime = pd.api.types.is_datetime64_any_dtype(raw_ts.dtype)
     if not is_datetime and raw_ts.dtype == object:
         first_value = next((v for v in raw_ts.tolist() if pd.notna(v)), None)
-        is_datetime = isinstance(first_value, (pd.Timestamp,  __import__("datetime").datetime))
+        is_datetime = isinstance(first_value, (pd.Timestamp, datetime, date, np.datetime64))
     if is_datetime:
         d["timestamp"] = pd.to_datetime(raw_ts, utc=True, errors="coerce")
     else:
@@ -154,14 +155,18 @@ def build_segment_features(segment: pd.DataFrame, window: int = 64,
     for i in range(len(d)):
         lo_i = max(0, i-window+1)
         x = vals[lo_i:i+1]
-        if len(x) >= 16 and np.isfinite(x).all():
+        # Require a complete feature window. This makes the warm-up policy
+        # explicit and identical for FFT, zeta and random-frequency features.
+        if len(x) >= window and np.isfinite(x).all():
             centered = x - np.mean(x)
             power = np.abs(np.fft.rfft(centered))**2
             fft.append(float(np.max(power[1:])/(np.sum(power[1:])+1e-12)) if len(power)>2 else np.nan)
+            a = _spectral_projection(x, zeta_freq)
+            b = _spectral_projection(x, random_freq)
         else:
             fft.append(np.nan)
-        a = _spectral_projection(x, zeta_freq)
-        b = _spectral_projection(x, random_freq)
+            a = (np.nan, np.nan, np.nan)
+            b = (np.nan, np.nan, np.nan)
         zc.append(a[0]); zs.append(a[1]); ze.append(a[2])
         rc.append(b[0]); rs.append(b[1]); re.append(b[2])
     f["fft_peak_ratio"] = fft

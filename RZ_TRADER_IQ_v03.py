@@ -68,9 +68,10 @@ def validate_candles(candles: pd.DataFrame, interval_seconds: int) -> pd.DataFra
     if bad.any():
         raise ValueError("Invalid OHLC geometry in %d row(s)" % int(bad.sum()))
     d = d.sort_values("timestamp").reset_index(drop=True)
-    d["segment_id"] = (d["timestamp"].diff().dt.total_seconds().ne(interval_seconds)).cumsum()
+    gap_seconds = d["timestamp"].diff().dt.total_seconds()
     if len(d):
-        d.loc[0, "segment_id"] = 0
+        gap_seconds.iloc[0] = interval_seconds
+    d["segment_id"] = gap_seconds.ne(interval_seconds).cumsum().astype(int)
     d["timestamp_unix"] = (d["timestamp"].astype("int64") // 10**9).astype("int64")
     return d
 

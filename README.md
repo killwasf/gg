@@ -1,189 +1,55 @@
-# RZ-TRADER IQ — ورقة علمية/تقنية للمشروع
+# RZ-TRADER IQ
 
-**الإصدار:** 0.2.0  
-**التاريخ:** 30 نوفمبر 2026  
-**المنصة المستهدفة:** IQ Option  
-**واجهة الربط:** `Lu-Yi-Hsun/iqoptionapi` (مشروع مجتمعي غير رسمي)  
-**حالة التنفيذ:** نموذج بحثي أولي + اختبار ورقي؛ لا يرسل صفقات.
+**Research branch:** `v0.3-research-fixes`  
+**Python:** 3.8+  
+**Status:** offline research and paper evaluation only. No order execution.
 
-## الملخص
+RZ-TRADER tests whether experimental features derived from Riemann-zeta zero ordinates add out-of-sample information beyond ordinary price/volatility features. The Riemann Hypothesis is not a market theory; no market relationship is implied by the mathematics.
 
-يقترح RZ-TRADER IQ إطاراً تجريبياً لدراسة ما إذا كانت خصائص مشتقة من أصفار دالة زيتا لريمان تستطيع تحسين التنبؤ باتجاه إغلاق شمعة/عقد ثنائي قصير الأجل، فوق خط أساس تقليدي. يجمع النظام بيانات OHLC من IQ Option عبر مكتبة `iqoptionapi`، ويستخرج ميزات سعرية وتقلبّية وطيفية، ثم يضيف إسقاطات توافقية مبنية على أول عشرين قيمة من الأجزاء التخيلية للأصفار غير البديهية لدالة زيتا. يتم تدريب انحدار لوجستي على نوافذ زمنية سابقة، وتقييمه زمنياً، ثم تحويل الاحتمالات إلى CALL أو PUT أو WAIT وفق عتبة واحتمال عائد (payout). لا تمثل فرضية ريمان دليلاً على وجود دورات في الأسواق، ولا يفترض المشروع وجود علاقة سببية أو رياضية بين الأصفار والأسعار. معيار النجاح الوحيد هو تحسن تجريبي متكرر خارج العينة مقارنة بخطوط أساس عادلة، مع ضبط تعدد التجارب والتكاليف.
+## Files
 
-## 1. السؤال البحثي والفرضيات
+- `RZ_TRADER_IQ.py`: original v0.2 prototype, retained for reproducibility.
+- `RZ_TRADER_IQ_v03.py`: stricter data validation, contiguous-segment features, execution-time proxy labels, purged walk-forward and A/B/C ablation.
+- `test_RZ_TRADER_IQ_v03.py`: unit tests for gaps, labels, timestamps and OHLC.
+- `RZ_TRADER_SCIENTIFIC_PAPER.md`: research protocol and limitations.
+- `RZ_TRADER_Colab.ipynb`: original v0.2 notebook; use the v0.3 commands below for the new validator.
 
-**السؤال الأساسي:** هل تضيف ميزات مستوحاة من أصفار زيتا معلومات تنبؤية مستقرة حول اتجاه السعر عند أفق زمني محدد، بعد التحكم في ميزات الزخم والتقلب والسعر؟
+## Install
 
-- H0: لا تحسن ميزات ريمان الأداء خارج العينة مقارنة بميزات السوق التقليدية وحدها.
-- H1: تحقق ميزات ريمان تحسناً مستقراً ذا دلالة عملية وإحصائية خارج العينة.
-- H2: أي تحسن ظاهري ناتج عن تسرب زمني أو اختيار المعلمات أو المصادفة أو نظام سوق محدد.
-
-لا تُقبل H1 إلا بعد اختبارات متكررة على فترات وأصول وأنظمة سوق منفصلة، وبمقارنة مضبوطة.
-
-## 2. حدود الادعاء الرياضي
-
-الأصفار غير البديهية لدالة زيتا تكتب:
-\[
-\rho_n = \beta_n + i\gamma_n
-\]
-وتنص فرضية ريمان على أن \(\beta_n=1/2\) لجميع الأصفار غير البديهية. هذا بيان عن توزيع أصفار دالة رياضية، وليس نظرية عن الأسعار أو الأسواق المالية.
-
-في هذا الإصدار تُستخدم \(\gamma_n\) كمعلمات تردد ثابتة في إسقاطات جيبية على نافذة عوائد سابقة. اختيار مقياس تحويل \(\omega_n=2\pi\gamma_n/100\) اختيار هندسي تجريبي قابل للاختبار، وليس نتيجة من فرضية ريمان أو صيغة صريحة تربط السوق بدالة زيتا.
-
-## 3. مصدر البيانات وطبقة الاتصال
-
-المستودع المرجعي:
-- https://github.com/Lu-Yi-Hsun/iqoptionapi
-- الوثائق: https://lu-yi-hsun.github.io/iqoptionapi/
-
-المكتبة غير رسمية وتدار مجتمعياً، وقد تتعطل عند تغيّر بروتوكول المنصة أو المصادقة. يجب عدم إدخال بيانات الحساب في ملفات عامة أو دفاتر مشتركة. يستخدم البرنامج `getpass` أو متغيرات بيئة، ولا يحفظ كلمة المرور في CSV أو JSON.
-
-طريقة جلب الشموع المستخدمة:
-```python
-from iqoptionapi.stable_api import IQ_Option
-api = IQ_Option(email, password)
-ok, reason = api.connect()
-candles = api.get_candles("EURUSD", 60, 1000, endtime)
+```bash
+python -m pip install numpy pandas scikit-learn
 ```
-المخطط المتوقع للشمعة يتضمن `from`, `open`, `close`, `min`, `max`, `volume`, `to`. يقوم المحول بتوحيدها إلى `timestamp, open, high, low, close, volume`.
 
-**تنبيه:** نجاح `connect()` لا يثبت أن بيانات الحساب أو الأصول أو أنواع العقود متاحة. يجب التحقق يدوياً من الحساب التجريبي PRACTICE، وتوقيت الخادم، وتكرار الشموع، والفجوات، والمنطقة الزمنية، وتوفر الأصل.
+## Run on existing candle CSV
 
-## 4. تعريف الهدف
+CSV must contain `timestamp,open,high,low,close`; timestamp may be Unix seconds or a parseable datetime.
 
-لكل شمعة \(t\)، وأفق انتهاء \(h\) شموع:
-\[
-y_t = \mathbb{1}(C_{t+h} > C_t)
-\]
-التعادل مصنف 0 في هذا النموذج الأولي. يجب أن يحدد التطوير التالي قواعد التعادل الفعلية لكل نوع عقد، وأن يستخدم سعر الدخول/الانتهاء الفعلي إن توفر بدلاً من إغلاق الشمعة فقط.
+```bash
+python RZ_TRADER_IQ_v03.py --candles rz_iq_candles.csv --interval 60 --expiry 60
+python -m unittest -v test_RZ_TRADER_IQ_v03.py
+```
 
-لا يجوز استخدام أي قيمة من الشموع اللاحقة في الميزات عند لحظة \(t\). كما يجب إزاحة الميزات أو إشارة الدخول حسب توقيت إغلاق الشمعة وتوقيت توفرها الفعلي.
+Outputs:
+- `rz_iq_v03_predictions.csv`
+- `rz_iq_v03_report.json`
 
-## 5. الميزات
+## A/B/C experiment
 
-### 5.1 ميزات السوق التقليدية
-- عوائد لوغاريتمية بفواصل 1 و2 و3 و5 و10 شموع.
-- الانحراف المعياري المتحرك للعوائد على 5 و10 و20 شمعة.
-- المدى النسبي للشمعة والجسم النسبي.
-- RSI بفترة 14.
-- الفارق النسبي بين EMA(8) وEMA(21).
-- نسبة أعلى طاقة FFT ضمن الترددات غير الصفرية إلى مجموع الطاقة.
+- **A:** traditional market features.
+- **B:** A + fixed zeta-zero-inspired projections.
+- **C:** A + fixed-seed random-frequency projections.
 
-### 5.2 ميزات ريمان التجريبية
-تُستخدم أول ثمانية أصفار من القائمة الثابتة في الإسقاط، من أصل العشرين المحفوظة. على نافذة عوائد \(r_{t-N+1:t}\)، يتم طرح المتوسط والقسمة على الانحراف المعياري، ثم حساب:
-\[
-c_n(t)=\frac{1}{N}\sum_{j=0}^{N-1}\tilde r_{t-N+1+j}\cos(\omega_n j)
-\]
-\[
-s_n(t)=\frac{1}{N}\sum_{j=0}^{N-1}\tilde r_{t-N+1+j}\sin(\omega_n j)
-\]
-ثم دمجها بأوزان ثابتة \(w_n=1/\sqrt n\):
-\[
-Z_c(t)=\frac{\sum_n w_nc_n(t)}{\sum_nw_n},\quad
-Z_s(t)=\frac{\sum_n w_ns_n(t)}{\sum_nw_n}
-\]
-\[
-E_Z(t)=\frac{\sum_nw_n(c_n(t)^2+s_n(t)^2)}{\sum_nw_n}
-\]
-هذه الخصائص تسمى «مستوحاة من أصفار زيتا» ولا تعني أنها قياسات مباشرة لدالة زيتا على محورها الحرج أو أنها تتنبأ بالسوق نظرياً.
+All variants share the same samples and chronological folds. Frequencies are fixed before evaluation. Probabilities are not calibrated in v0.3; do not interpret the EV filter or a high model score as a validated edge.
 
-## 6. النموذج والتقييم
+## Important data and execution assumptions
 
-النموذج الابتدائي هو Logistic Regression مع:
-- تعويض القيم المفقودة بالوسيط.
-- StandardScaler.
-- `class_weight=balanced`.
-- تدريب متزايد زمنياً، واختبار على الكتلة الزمنية التالية.
+Features restart after any non-exact candle interval. Labels are retained only when entry and expiry timestamps exist exactly and remain in the same uninterrupted segment. Entry uses next-candle OPEN and expiry uses the close of the candle ending at the requested expiry time. These are OHLC proxies, not actual binary-contract quotes. Real contract research requires tick/quote timestamps, actual expiry settlement, payout at entry, ties/refunds, latency and rejected-order records.
 
-مقاييس الإبلاغ:
-- Accuracy
-- ROC-AUC
-- Brier score
-- Log loss
-- عدد الإشارات بعد فلتر EV
-- Win rate
-- صافي وحدات الربح الورقي بافتراض payout ثابت
+The walk-forward splitter purges training observations whose label end is not strictly earlier than the test decision time minus the configured purge duration. It is a conservative timestamp-based exclusion, not a claim that all market dependence has disappeared.
 
-حدود النسخة الحالية: التقييم أولي؛ لا يحاكي تأخير الشبكة، أو فروق التوقيت، أو تغيّر payout، أو الأسعار التنفيذية، أو الانزلاق، أو رفض الأوامر. كما أن آلية purging/embargo ليست مكتملة بعد، ويجب عدم نشر النتائج كدليل علمي نهائي قبل تنفيذها.
+## Safety
 
-## 7. قرار CALL / PUT / WAIT
-
-إذا كان احتمال الصعود \(p\) والعائد الصافي عند الفوز \(q\) لكل وحدة رهان، فإن:
-\[
-EV_{CALL}=p q-(1-p)
-\]
-\[
-EV_{PUT}=(1-p)q-p
-\]
-يصدر النظام CALL أو PUT فقط إذا تجاوز الاحتمال العتبة المحددة وكان EV موجباً؛ وإلا WAIT. العتبة الافتراضية 0.58 ليست قيمة مثلى مثبتة، ويجب اختيارها داخل بيانات التدريب/التحقق فقط، ثم تثبيتها قبل الاختبار النهائي.
-
-## 8. ضوابط التجربة العلمية المطلوبة
-
-يجب أن ينفذ المطورون القادمون، قبل أي استنتاج:
-1. مقارنة نموذج تقليدي فقط مقابل تقليدي + ريمان.
-2. Ablation لكل ميزة ريمان على حدة.
-3. ضوابط عشوائية: تبديل \(\gamma_n\)، ترددات عشوائية بنفس العدد والنطاق، وميزات ضوضائية.
-4. Walk-forward مع Purging/Embargo بطول لا يقل عن أفق العقد، ومنع تداخل تسميات التدريب والاختبار.
-5. اختبار متعدد الأصول، وفترات زمنية متعددة، وفصل Forex عن OTC وعدم دمج توزيعاتهما.
-6. معايرة احتمالات (Platt أو isotonic) باستخدام مجموعة تحقق زمنية مستقلة.
-7. فواصل ثقة Bootstrap بكتل زمنية، واختبارات معنوية مع تصحيح تعدد المقارنات.
-8. احتساب payout الفعلي لكل عقد/وقت، ورفض الصفقات ذات EV غير الموجب.
-9. اختبار الاستقرار عبر فترات التقلب والاتجاه والسوق العرضي.
-10. حفظ كل تجربة ومعلماتها وبصمة البيانات والكود لمنع انتقاء النتائج.
-
-## 9. بنية الملفات
-
-- `RZ_TRADER_IQ.py`: محول API، تنظيف الشموع، الميزات، التدريب والتقييم الورقي.
-- `RZ_TRADER_SCIENTIFIC_PAPER.md`: هذه المواصفة البحثية.
-- `RZ_TRADER_Colab.ipynb`: دفتر Google Colab للتثبيت والإعداد والتشغيل.
-- مخرجات التشغيل: CSV للشموع، CSV للتوقعات، JSON للتقرير.
-
-## 10. تشغيل Google Colab
-
-1. افتح ملف `RZ_TRADER_Colab.ipynb` في Colab.
-2. شغّل خلية التثبيت.
-3. أدخل بيانات الدخول في الخلية المخصصة عبر `getpass`، ولا تشارك الدفتر بعد إدخالها.
-4. ابدأ بحساب PRACTICE، وأصل واحد، وبيانات تاريخية.
-5. افحص CSV والتقرير، ولا تحول الإشارات إلى أوامر حقيقية.
-6. خزّن نتائج التجارب مع التاريخ والأصل والفاصل الزمني وإعدادات النموذج.
-
-## 11. المخاطر والأمن
-
-- المكتبة غير رسمية؛ لا توجد ضمانة استقرار أو دعم من IQ Option.
-- لا تشغّل ملفات تنفيذية أو نسخاً معدلة مجهولة لتمرير بيانات الحساب.
-- لا ترفع كلمات المرور أو ملفات الجلسة أو cookies أو SSID إلى GitHub أو Colab المشترك.
-- لا تستخدم حساب REAL في مرحلة البحث.
-- لا توجد استراتيجية مضمونة الربح؛ وقد تخسر كامل قيمة الرهان في العقد الخاسر.
-- هذا البرنامج لا يرسل صفقات في أي مسار برمجي في الإصدار 0.2.0.
-
-## 12. خارطة التطوير
-
-**0.3:** اختبارات API، حفظ metadata، إدارة انقطاع الاتصال، توحيد وقت الخادم، واختبارات جودة البيانات.  
-**0.4:** نموذج تقليدي مقابل نموذج ريمان مع Ablation وضوابط ترددات عشوائية.  
-**0.5:** Walk-forward purged/embargo، معايرة الاحتمالات، Bootstrap، وتقرير HTML.  
-**0.6:** مراقبة مباشرة وإشارات Paper Trading لحظية دون تنفيذ صفقات.  
-**0.7:** واجهة PySide6 اختيارية بمهام خلفية حتى لا تتجمد الواجهة.  
-**أي تنفيذ حقيقي مستقبلي:** يتطلب قراراً منفصلاً، مراجعة شروط المنصة، واختباراً يدوياً للحساب التجريبي؛ لا يتم تفعيله تلقائياً.
-
-## 13. تعليمات للمطور أو الذكاء الاصطناعي اللاحق
-
-عند استلام هذا المشروع:
-- اقرأ هذه الورقة كاملة قبل تعديل الكود.
-- لا تدّع أن فرضية ريمان صحيحة أو خاطئة بناءً على نتائج التداول.
-- لا تسمّ الميزات «دورات سوقية»؛ سمّها إسقاطات تجريبية مستوحاة من الأصفار.
-- لا تستخدم أي بيانات مستقبلية عند بناء الميزات أو اختيار العتبة.
-- لا تغيّر مجموعة الاختبار بعد الاطلاع على نتائجها.
-- لا تضف تنفيذ صفقات حقيقية أو تخزين كلمات المرور.
-- حافظ على التوافق مع Python 3.8+ ما لم يتم الاتفاق على رفع الإصدار.
-- أضف اختبارات وحدات لكل تغيير، وسجّل القيود والافتراضات في هذه الورقة.
-- اعتبر أي نتيجة إيجابية فرضية تحتاج تكراراً مستقلاً، لا إثباتاً للربحية.
-
-## المراجع
-
-1. Lu-Yi-Hsun, `iqoptionapi`, GitHub repository: https://github.com/Lu-Yi-Hsun/iqoptionapi
-2. IQOptionAPI community documentation: https://lu-yi-hsun.github.io/iqoptionapi/
-3. Binary option API documentation: https://lu-yi-hsun.github.io/iqoptionapi/binary%20option/binary%20option/
-4. Candle API documentation: https://lu-yi-hsun.github.io/iqoptionapi/candle/candle/
-
----
-**تنويه:** هذه وثيقة مواصفات بحثية وبرمجية أولية وليست ورقة محكمة منشورة. يجب إضافة النتائج التجريبية الفعلية، بروتوكول البيانات، وفواصل الثقة قبل تقديمها كبحث علمي مكتمل.
+- The v0.3 validator reads local CSV files only.
+- No login, password, API session or trading endpoint is used.
+- No orders are submitted.
+- Do not use REAL funds based on these exploratory results.

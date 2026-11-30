@@ -1,0 +1,19 @@
+name: RZ-TRADER IQ v0.4 tests
+
+on:
+  push:
+    branches: [v0.4-iq-binary]
+  pull_request:
+    branches: [v0.4-iq-binary]
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.8
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+      - name: Run standard-library tests
+        run: python -m unittest discover -s tests -v

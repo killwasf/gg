@@ -32,7 +32,7 @@ class DataIntegrityTests(unittest.TestCase):
         self.assertEqual(clean["segment_id"].nunique(), 2)
         feat = rz.build_features(d, 60, window=64)
         second_start = 90
-        self.assertTrue(feat.loc[second_start:second_start+14, "ret_10"].isna().all())
+        self.assertTrue(feat.loc[second_start:second_start+9, "ret_10"].isna().all())
         self.assertTrue(feat.loc[second_start:second_start+63, "zeta_energy"].isna().all())
 
     def test_label_does_not_cross_gap(self):

@@ -1,0 +1,70 @@
+{
+  "version": "0.3.0",
+  "evaluation": "chronological expanding walk-forward; training labels purged by label_end timestamp",
+  "probabilities": "uncalibrated; EV gates are exploratory, not a validated trading edge",
+  "payout_assumption": 0.8,
+  "signal_threshold": 0.58,
+  "purge_seconds": 60,
+  "models": {
+    "A_traditional": {
+      "probability_metrics": {
+        "rows": 2370,
+        "accuracy_0_5": 0.5270042194092827,
+        "brier": 0.25189565907368044,
+        "log_loss": 0.6973833790609049,
+        "auc": 0.5059876482571251,
+        "observed_up_rate": 0.45864978902953585
+      },
+      "paper_trading": {
+        "signals": 643,
+        "win_rate": 0.5178849144634525,
+        "net_units": -43.6,
+        "max_drawdown_units": 50.200000000000045,
+        "mean_model_probability_is_not_calibrated": 0.6129578933483077
+      }
+    },
+    "B_traditional_plus_zeta": {
+      "probability_metrics": {
+        "rows": 2370,
+        "accuracy_0_5": 0.5362869198312237,
+        "brier": 0.25229101943871196,
+        "log_loss": 0.6982162344029845,
+        "auc": 0.5069255374757731,
+        "observed_up_rate": 0.45864978902953585
+      },
+      "paper_trading": {
+        "signals": 709,
+        "win_rate": 0.5246826516220028,
+        "net_units": -39.4,
+        "max_drawdown_units": 47.80000000000002,
+        "mean_model_probability_is_not_calibrated": 0.6164528769104909
+      }
+    },
+    "C_traditional_plus_random": {
+      "probability_metrics": {
+        "rows": 2370,
+        "accuracy_0_5": 0.5308016877637131,
+        "brier": 0.2529660031014873,
+        "log_loss": 0.6996614063149903,
+        "auc": 0.5031782828453035,
+        "observed_up_rate": 0.45864978902953585
+      },
+      "paper_trading": {
+        "signals": 719,
+        "win_rate": 0.5257301808066759,
+        "net_units": -38.6,
+        "max_drawdown_units": 50.399999999999956,
+        "mean_model_probability_is_not_calibrated": 0.6158925877104141
+      }
+    }
+  },
+  "warning": "OHLC entry/expiry prices are proxies. Real binary contracts require actual quote, expiry and payout records. No orders are sent.",
+  "candles": 3000,
+  "segments": 2,
+  "gaps": 1,
+  "valid_samples": 2870,
+  "interval_seconds": 60,
+  "expiry_seconds": 60,
+  "feature_window": 64,
+  "feature_warmup_policy": "features restart at each contiguous segment; incomplete rolling windows are discarded"
+}

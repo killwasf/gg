@@ -20,6 +20,22 @@ def candles_from_times(times):
 
 
 class DataIntegrityTests(unittest.TestCase):
+    def test_unix_epoch_seconds_are_parsed_as_seconds(self):
+        # Regression: numeric Unix seconds must not be interpreted as nanoseconds.
+        epoch = 1795717440
+        d = pd.DataFrame({
+            "timestamp": [epoch, epoch + 60, epoch + 120, epoch + 180],
+            "open": [1.1, 1.101, 1.102, 1.103],
+            "high": [1.101, 1.102, 1.103, 1.104],
+            "low": [1.099, 1.100, 1.101, 1.102],
+            "close": [1.1005, 1.1015, 1.1025, 1.1035]
+        })
+        clean = rz.validate_candles(d, 60)
+        self.assertEqual(clean["timestamp"].iloc[0], pd.Timestamp(epoch, unit="s", tz="UTC"))
+        self.assertEqual(clean["segment_id"].nunique(), 1)
+        labels = rz.make_execution_labels(d, 60, 60)
+        self.assertEqual(len(labels), 3)
+
     def test_duplicate_timestamps_rejected(self):
         d = candles_from_times([0, 60, 60, 180])
         with self.assertRaisesRegex(ValueError, "Duplicate"):
